@@ -1,0 +1,14 @@
+{
+  "validUser": {
+    "username": "0368835839",
+    "password": "123456Aa@"
+  },
+  "adminUser": {
+    "username": "0368835839",
+    "password": "Admin@123"
+  },
+  "invalidUser": {
+    "username": "invalid@example.com",
+    "password": "wrongpass"
+  }
+}

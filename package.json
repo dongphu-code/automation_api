@@ -1,0 +1,26 @@
+{
+  "name": "automation-playwright",
+  "version": "1.0.0",
+  "description": "Playwright E2E Automation Testing",
+  "scripts": {
+    "test": "playwright test",
+    "test:e2e": "playwright test tests/e2e",
+    "test:api": "playwright test tests/api",
+    "test:visual": "playwright test tests/visual",
+    "test:headed": "playwright test --headed",
+    "test:debug": "playwright test --debug",
+    "test:ui": "playwright test --ui",
+    "report": "playwright show-report",
+    "codegen": "playwright codegen"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.44.0",
+    "@types/node": "^20.0.0",
+    "dotenv": "^16.0.0",
+    "typescript": "^5.0.0"
+  },
+  "dependencies": {
+    "mysql2": "^3.22.2",
+    "zod": "^4.3.6"
+  }
+}
