@@ -227,3 +227,127 @@ test('TC-DUP-01: should fail with code 2008 on duplicate transactionRefId', ...)
 - Field có `enum` → tạo TC-VAL với giá trị ngoài enum
 - Field có `format: date` / regex → tạo TC-VAL với sai format và đúng format
 - Field có `minimum/maximum` → tạo TC-VAL với boundary values (0, -1, max+1)
+
+---
+
+## PHẦN 4 — Kỹ thuật thiết kế test case
+
+### 1. Boundary Value Analysis (BVA) — Phân tích giá trị biên
+
+Test tại các điểm biên vì lỗi thường xuất hiện ở đây. Với mỗi field có range, test 4 điểm: `min-1`, `min`, `max`, `max+1`.
+
+```typescript
+// Ví dụ: field quantity có range 1–999
+test('TC-VAL-01: quantity = 0 (duoi min) -> loi', async ({ request }) => {
+  const res = await request.post(URL, { headers, data: { ...validPayload(), quantity: 0 } });
+  const body = ErrorSchema.parse(await res.json());
+  expect(body.code).toBe('5006');
+});
+
+test('TC-VAL-02: quantity = 1 (min hop le) -> thanh cong', async ({ request }) => {
+  const res = await request.post(URL, { headers, data: { ...validPayload(), quantity: 1 } });
+  expect(res.status()).toBe(200);
+});
+
+test('TC-VAL-03: quantity = 999 (max hop le) -> thanh cong', async ({ request }) => {
+  const res = await request.post(URL, { headers, data: { ...validPayload(), quantity: 999 } });
+  expect(res.status()).toBe(200);
+});
+
+test('TC-VAL-04: quantity = 1000 (tren max) -> loi', async ({ request }) => {
+  const res = await request.post(URL, { headers, data: { ...validPayload(), quantity: 1000 } });
+  const body = ErrorSchema.parse(await res.json());
+  expect(body.code).toBe('5006');
+});
+```
+
+---
+
+### 2. Equivalence Partitioning (EP) — Phân vùng tương đương
+
+Chia input thành các nhóm có cùng hành vi, chỉ cần test 1 giá trị đại diện mỗi nhóm.
+
+```
+Field: discount_percent (0–100)
+├── Partition hợp lệ:   1–99  → test 1 giá trị, ví dụ 50
+├── Partition âm:       < 0   → test -1
+└── Partition vượt:     > 100 → test 101
+```
+
+```typescript
+test('TC-VAL-05: discount_percent = 50 (hop le) -> thanh cong', ...);
+test('TC-VAL-06: discount_percent = -1 (am) -> loi', ...);
+test('TC-VAL-07: discount_percent = 101 (vuot max) -> loi', ...);
+```
+
+---
+
+### 3. Decision Table Testing — Bảng quyết định
+
+Dùng khi nhiều điều kiện kết hợp tạo ra kết quả khác nhau.
+
+```
+| is_gift | discount | free_ship | Kết quả               |
+|---------|----------|-----------|----------------------|
+| true    | 0        | true      | Tạo đơn gift + ship  |
+| true    | > 0      | *         | Lỗi: gift ko discount|
+| false   | > 0      | true      | Tạo đơn discount+ship|
+| false   | 0        | false     | Tạo đơn thường       |
+```
+
+```typescript
+test('TC-HAPPY-02: is_gift=true, discount=0, free_ship=true -> thanh cong', ...);
+test('TC-VAL-08: is_gift=true, discount=10 -> loi conflict', ...);
+```
+
+---
+
+### 4. State Transition Testing — Kiểm thử chuyển trạng thái
+
+Dùng cho luồng có trạng thái: `DRAFT → ACTIVE → EXPIRED`, `PENDING → APPROVED → REJECTED`.
+
+```typescript
+// Luồng: tạo campaign (DRAFT) → kích hoạt (ACTIVE) → hết hạn (EXPIRED)
+test('TC-STATE-01: DRAFT -> ACTIVE -> thanh cong', async ({ request }) => {
+  const { id } = (await request.post(`${BASE_URL}/campaigns`, { headers, data: validPayload() })).json();
+  const res = await request.put(`${BASE_URL}/campaigns/${id}/activate`, { headers });
+  expect(res.status()).toBe(200);
+});
+
+test('TC-STATE-02: EXPIRED -> ACTIVE -> loi (khong the tai kich hoat)', async ({ request }) => {
+  const res = await request.put(`${BASE_URL}/campaigns/${expiredId}/activate`, { headers });
+  const body = ErrorSchema.parse(await res.json());
+  expect(body.code).toBe('xxxx');
+});
+```
+
+---
+
+### 5. Error Guessing — Đoán lỗi theo kinh nghiệm
+
+Dựa trên kinh nghiệm để test các trường hợp dễ bị bỏ sót:
+
+| Tình huống | Ví dụ test |
+|---|---|
+| String rỗng thay vì thiếu field | `{ name: "" }` vs thiếu `name` |
+| Số âm, số thực thay vì số nguyên | `quantity: -1`, `quantity: 1.5` |
+| String quá dài | `name: "a".repeat(1000)` |
+| SQL/script injection | `name: "'; DROP TABLE--"` |
+| Unicode/emoji | `name: "🎁test"` |
+| Ngày quá khứ / ngày không hợp lệ | `expiry: "2000-01-01"`, `expiry: "32/13/2025"` |
+| Gửi array thay vì object | `data: [validPayload()]` |
+| ID không tồn tại | `productId: 999999` |
+
+```typescript
+test('TC-GUESS-01: name rong -> loi', async ({ request }) => {
+  const res = await request.post(URL, { headers, data: { ...validPayload(), name: '' } });
+  const body = ErrorSchema.parse(await res.json());
+  expect(body.code).toBeDefined();
+});
+
+test('TC-GUESS-02: productId khong ton tai -> loi 1011', async ({ request }) => {
+  const res = await request.post(URL, { headers, data: { ...validPayload(), productId: 999999 } });
+  const body = ErrorSchema.parse(await res.json());
+  expect(body.code).toBe('1011');
+});
+```
