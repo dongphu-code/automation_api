@@ -208,7 +208,9 @@ test.describe('Create Transaction API', () => {
         data: payload,
       });
       expect(response.status()).toBe(200);
-      const body = TransactionResponseSchema.parse(await response.json());
+      const json = await response.json();
+      console.log('TC-HAPPY-05 response:', JSON.stringify(json));
+      const body = TransactionResponseSchema.parse(json);
       expect(body[0].vouchers[0].transactionRefId).toBeNull();
     });
 
