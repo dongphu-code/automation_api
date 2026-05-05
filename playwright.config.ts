@@ -3,6 +3,7 @@ import dotenv from 'dotenv';
 dotenv.config();
 
 export default defineConfig({
+  globalSetup: './global-setup',
   testDir: './tests',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
